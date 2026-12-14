@@ -185,29 +185,63 @@ class CodalProvider:
         )
 
     async def download_excel(self, excel_url: str, *, max_bytes: int = 25_000_000) -> bytes:
-        """Download a Codal workbook from an HTTPS Codal host with a size limit."""
-        from urllib.parse import urlparse
+        """Download a Codal XLSX with host validation, throttling, and a size limit."""
+        from urllib.parse import urljoin, urlparse
 
-        parsed = urlparse(excel_url)
+        target = urljoin("https://www.codal.ir/", excel_url)
+        parsed = urlparse(target)
         allowed_hosts = {"codal.ir", "www.codal.ir", "search.codal.ir"}
         if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
             raise ValueError("Excel URL must use HTTPS on an approved Codal host")
         if max_bytes <= 0:
             raise ValueError("max_bytes must be positive")
-        try:
-            response = await self._client.get(excel_url, follow_redirects=True)
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise ProviderError(f"Codal Excel download failed: {exc}") from exc
-        final_host = urlparse(str(response.url)).hostname
-        if final_host not in allowed_hosts:
-            raise ProviderError("Codal Excel download redirected to an unapproved host")
-        payload = response.content
-        if len(payload) > max_bytes:
-            raise ProviderError("Codal Excel file exceeds the configured size limit")
-        if not payload.startswith(b"PK"):
-            raise ProviderError("Codal Excel response is not an XLSX workbook")
-        return payload
+        async with self._lock:
+            loop = asyncio.get_running_loop()
+            delay = self._min_interval - (loop.time() - self._last_request)
+            if delay > 0:
+                await asyncio.sleep(delay)
+            self._last_request = loop.time()
+            last_error: Exception | None = None
+            for attempt in range(3):
+                try:
+                    response = await self._client.get(target, follow_redirects=False)
+                    if response.is_redirect:
+                        raise ProviderError(
+                            "Codal Excel endpoint redirected; refusing an unvalidated redirect"
+                        )
+                    if response.status_code == 429 or response.status_code >= 500:
+                        if attempt < 2:
+                            retry_after = response.headers.get("Retry-After", "")
+                            wait = (
+                                min(float(retry_after), 60.0)
+                                if retry_after.isdigit()
+                                else 2 ** (attempt + 1)
+                            )
+                            await asyncio.sleep(wait)
+                            continue
+                    response.raise_for_status()
+                    payload = response.content
+                    if len(payload) > max_bytes:
+                        raise ProviderError(
+                            "Codal Excel file exceeds the configured size limit"
+                        )
+                    if not payload.startswith(b"PK"):
+                        raise ProviderError("Codal Excel response is not an XLSX workbook")
+                    return payload
+                except ProviderError:
+                    raise
+                except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
+                    last_error = exc
+                    status = (
+                        exc.response.status_code
+                        if isinstance(exc, httpx.HTTPStatusError)
+                        else None
+                    )
+                    if status is not None and status < 500 and status != 429:
+                        break
+                    if attempt < 2:
+                        await asyncio.sleep(2 ** (attempt + 1))
+            raise ProviderError(f"Codal Excel download failed: {last_error}") from last_error
 
     async def search_filings(
         self,
