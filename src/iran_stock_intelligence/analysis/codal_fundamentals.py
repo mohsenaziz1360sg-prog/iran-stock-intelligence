@@ -5,7 +5,6 @@ mapping for their extraction schema. Monetary values remain in the batch's
 declared source unit; shares_outstanding must use a compatible share scale.
 """
 from collections.abc import Mapping
-from decimal import Decimal
 
 from iran_stock_intelligence.analysis.fundamentals import FundamentalSnapshot
 from iran_stock_intelligence.data.codal_models import CodalStatementBatch
