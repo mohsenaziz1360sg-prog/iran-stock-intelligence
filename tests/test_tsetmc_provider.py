@@ -1,16 +1,19 @@
 from datetime import date
 from decimal import Decimal
+from urllib.parse import unquote
 
 import httpx
 import pytest
 
+from iran_stock_intelligence.providers.base import ProviderError
 from iran_stock_intelligence.providers.tsetmc import TsetmcProvider
 
 
 @pytest.mark.asyncio
 async def test_fetch_daily_prices_resolves_symbol_and_normalizes_rows() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/Instrument/GetInstrumentSearch/فولاد"):
+        path = unquote(request.url.path)
+        if path.endswith("/Instrument/GetInstrumentSearch/فولاد"):
             return httpx.Response(
                 200,
                 json={
@@ -19,9 +22,7 @@ async def test_fetch_daily_prices_resolves_symbol_and_normalizes_rows() -> None:
                     ]
                 },
             )
-        if request.url.path.endswith(
-            "/ClosingPrice/GetClosingPriceDailyList/123456789/0"
-        ):
+        if path.endswith("/ClosingPrice/GetClosingPriceDailyList/123456789/0"):
             return httpx.Response(
                 200,
                 json={
@@ -40,12 +41,11 @@ async def test_fetch_daily_prices_resolves_symbol_and_normalizes_rows() -> None:
             )
         return httpx.Response(404)
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    provider = TsetmcProvider(client=client)
-    prices = await provider.fetch_daily_prices(
-        "فولاد", date(2026, 12, 1), date(2026, 12, 2)
-    )
-    await client.aclose()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        provider = TsetmcProvider(client=client)
+        prices = await provider.fetch_daily_prices(
+            "فولاد", date(2026, 12, 1), date(2026, 12, 2)
+        )
 
     assert len(prices) == 1
     assert prices[0].close == Decimal("1050")
@@ -66,8 +66,7 @@ async def test_search_rejects_ambiguous_symbol() -> None:
             },
         )
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    provider = TsetmcProvider(client=client)
-    with pytest.raises(Exception, match="Multiple TSETMC instruments"):
-        await provider.search_instrument("نماد")
-    await client.aclose()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        provider = TsetmcProvider(client=client)
+        with pytest.raises(ProviderError, match="Multiple TSETMC instruments"):
+            await provider.search_instrument("نماد")
