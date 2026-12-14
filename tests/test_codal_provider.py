@@ -69,3 +69,14 @@ async def test_codal_search_rejects_empty_symbol_and_bad_title() -> None:
     with pytest.raises(ProviderError, match="title"):
         await provider.search_filings("فولاد")
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_codal_search_rejects_negative_page_size() -> None:
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"Letters": []}))
+    )
+    provider = CodalProvider(client, min_interval_seconds=0)
+    with pytest.raises(ValueError, match="page_size"):
+        await provider.search_filings("فولاد", page_size=-1)
+    await client.aclose()
