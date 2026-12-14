@@ -1,13 +1,14 @@
 """TSETMC public JSON adapter.
 
-The upstream endpoints are undocumented and may change. Keep raw response
-handling isolated here and validate every observation before it enters the
-canonical data model.
+The upstream API is undocumented and can change. Keep response handling isolated
+here and validate observations before they enter the canonical data model.
 """
 
+import asyncio
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -34,9 +35,12 @@ class TsetmcProvider(MarketDataProvider):
             headers={
                 "User-Agent": (
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
+                    "AppleWebKit/537.36 Chrome/130.0 Safari/537.36"
                 ),
                 "Accept": "application/json, text/plain, */*",
+                "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
+                "Origin": "https://www.tsetmc.com",
+                "Referer": "https://www.tsetmc.com/",
             },
         )
         self._owns_client = client is None
@@ -52,13 +56,13 @@ class TsetmcProvider(MarketDataProvider):
         for attempt in range(3):
             try:
                 response = await self._client.get(url)
-                if response.status_code == 429 or response.status_code >= 500:
-                    response.raise_for_status()
                 response.raise_for_status()
                 try:
                     payload = response.json()
                 except ValueError as exc:
-                    raise ProviderError("TSETMC returned a non-JSON response") from exc
+                    raise ProviderError(
+                        "TSETMC returned non-JSON content; access may be blocked"
+                    ) from exc
                 if not isinstance(payload, dict):
                     raise ProviderError("TSETMC returned an unexpected JSON shape")
                 return payload
@@ -68,8 +72,6 @@ class TsetmcProvider(MarketDataProvider):
                 if status is not None and status < 500 and status != 429:
                     break
                 if attempt < 2:
-                    import asyncio
-
                     await asyncio.sleep(0.5 * (2**attempt))
         raise ProviderError(f"TSETMC request failed for {path}: {last_error}") from last_error
 
@@ -77,15 +79,24 @@ class TsetmcProvider(MarketDataProvider):
     def _unwrap_list(payload: dict[str, Any], key: str) -> list[dict[str, Any]]:
         value = payload.get(key, [])
         if isinstance(value, dict):
-            # Some API versions wrap the collection one level deeper.
             value = value.get(key, [])
         if not isinstance(value, list):
             raise ProviderError(f"Unexpected TSETMC response: '{key}' is not a list")
         return [row for row in value if isinstance(row, dict)]
 
+    @staticmethod
+    def _first_present(row: dict[str, Any], *keys: str) -> Any:
+        for key in keys:
+            if row.get(key) is not None:
+                return row[key]
+        raise ValueError(f"none of the expected fields are present: {', '.join(keys)}")
+
     async def search_instrument(self, symbol: str) -> dict[str, Any]:
         """Resolve a ticker to its TSETMC instrument code."""
-        payload = await self._get_json(f"Instrument/GetInstrumentSearch/{symbol}")
+        if not symbol.strip():
+            raise ValueError("symbol must not be empty")
+        query = quote(symbol.strip(), safe="")
+        payload = await self._get_json(f"Instrument/GetInstrumentSearch/{query}")
         rows = self._unwrap_list(payload, "instrumentSearch")
         exact = [
             row for row in rows
@@ -107,7 +118,7 @@ class TsetmcProvider(MarketDataProvider):
         start_date: date,
         end_date: date,
     ) -> list[DailyPrice]:
-        """Fetch and normalize daily OHLCV history for a ticker."""
+        """Fetch daily OHLCV history. Values are denominated in rial (IRR)."""
         if start_date > end_date:
             raise ValueError("start_date must be on or before end_date")
 
@@ -123,9 +134,7 @@ class TsetmcProvider(MarketDataProvider):
         observations: list[DailyPrice] = []
         for row in rows:
             try:
-                raw_day = row.get("dEven", row.get("date"))
-                if raw_day is None:
-                    raise ValueError("missing session date")
+                raw_day = self._first_present(row, "dEven", "date")
                 session_date = datetime.strptime(str(raw_day), "%Y%m%d").date()
                 if not start_date <= session_date <= end_date:
                     continue
@@ -134,13 +143,13 @@ class TsetmcProvider(MarketDataProvider):
                     DailyPrice(
                         symbol=symbol,
                         session_date=session_date,
-                        open=Decimal(str(row.get("pFirst", row.get("pf")))),
-                        high=Decimal(str(row.get("pMax", row.get("priceMax")))),
-                        low=Decimal(str(row.get("pMin", row.get("priceMin")))),
-                        close=Decimal(str(row.get("pClosing", row.get("pc")))),
-                        volume=int(row.get("qTotTran5J", row.get("tvol", 0))),
+                        open=Decimal(str(self._first_present(row, "pFirst", "priceFirst", "pf"))),
+                        high=Decimal(str(self._first_present(row, "pMax", "priceMax"))),
+                        low=Decimal(str(self._first_present(row, "pMin", "priceMin"))),
+                        close=Decimal(str(self._first_present(row, "pClosing", "pc"))),
+                        volume=int(self._first_present(row, "qTotTran5J", "tvol")),
                         value=(
-                            Decimal(str(row.get("qTotCap")))
+                            Decimal(str(row["qTotCap"]))
                             if row.get("qTotCap") is not None
                             else None
                         ),
