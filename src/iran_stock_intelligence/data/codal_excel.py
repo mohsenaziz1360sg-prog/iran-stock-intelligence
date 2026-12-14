@@ -72,7 +72,7 @@ def parse_codal_workbook(
         normalized_mapping[key] = config
 
     workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
-    found: dict[str, FinancialStatementLine] = {}
+    found: dict[tuple[str, str], FinancialStatementLine] = {}
     try:
         for sheet in workbook.worksheets:
             for row in sheet.iter_rows(values_only=True):
@@ -95,7 +95,7 @@ def parse_codal_workbook(
                         value = Decimal(str(raw_value).replace(",", "").strip())
                     except (InvalidOperation, ValueError) as exc:
                         raise ValueError(f"non-numeric value for workbook row '{label}'") from exc
-                found[config["line_key"]] = FinancialStatementLine(
+                found[(config["statement_type"], config["line_key"])] = FinancialStatementLine(
                     statement_type=config["statement_type"],
                     line_key=config["line_key"],
                     line_name=label,
