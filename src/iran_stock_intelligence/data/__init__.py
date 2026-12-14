@@ -5,6 +5,10 @@ from iran_stock_intelligence.data.codal_excel import (
     normalize_persian_label,
     parse_codal_workbook,
 )
+from iran_stock_intelligence.data.codal_ingestion import (
+    CodalIngestionResult,
+    ingest_codal_workbook,
+)
 from iran_stock_intelligence.data.codal_models import (
     CodalFiling,
     CodalStatementBatch,
@@ -13,9 +17,11 @@ from iran_stock_intelligence.data.codal_models import (
 
 __all__ = [
     "CodalFiling",
+    "CodalIngestionResult",
     "CodalStatementBatch",
     "FinancialStatementLine",
     "WorkbookLineMapping",
+    "ingest_codal_workbook",
     "normalize_persian_label",
     "parse_codal_workbook",
 ]
