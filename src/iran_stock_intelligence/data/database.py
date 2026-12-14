@@ -91,3 +91,52 @@ def initialize_database(engine: Engine) -> None:
 def create_session_factory(engine: Engine) -> sessionmaker:
     """Return a session factory bound to the supplied engine."""
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+class CodalFilingRecord(Base):
+    """One immutable Codal disclosure; corrections are separate filings."""
+
+    __tablename__ = "codal_filings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_reference: Mapped[str] = mapped_column(String(256), nullable=False, unique=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(1024), nullable=False)
+    period_months: Mapped[int | None] = mapped_column(Integer)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    is_audited: Mapped[bool | None] = mapped_column()
+    is_consolidated: Mapped[bool | None] = mapped_column()
+    is_correction: Mapped[bool] = mapped_column(nullable=False, default=False)
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    lines: Mapped[list["FinancialStatementLineRecord"]] = relationship(
+        back_populates="filing", cascade="all, delete-orphan"
+    )
+
+
+class FinancialStatementLineRecord(Base):
+    """A normalized row from a Codal financial statement sheet."""
+
+    __tablename__ = "financial_statement_lines"
+    __table_args__ = (
+        UniqueConstraint(
+            "filing_id", "statement_type", "line_key",
+            name="uq_statement_filing_type_line",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    filing_id: Mapped[int] = mapped_column(
+        ForeignKey("codal_filings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    statement_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    line_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    line_code: Mapped[str | None] = mapped_column(String(128))
+    line_name: Mapped[str] = mapped_column(String(512), nullable=False)
+    value: Mapped[Decimal | None] = mapped_column(Numeric(30, 4))
+    unit: Mapped[str | None] = mapped_column(String(64))
+    period_label: Mapped[str | None] = mapped_column(String(128))
+
+    filing: Mapped[CodalFilingRecord] = relationship(back_populates="lines")
