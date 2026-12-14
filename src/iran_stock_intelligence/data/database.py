@@ -1,6 +1,6 @@
 """SQLAlchemy persistence models for instruments and market observations."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -59,7 +59,7 @@ class DailyPriceRecord(Base):
     instrument_id: Mapped[int] = mapped_column(
         ForeignKey("instruments.id", ondelete="CASCADE"), primary_key=True
     )
-    session_date: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
+    session_date: Mapped[date] = mapped_column(Date, primary_key=True)
     price_unit: Mapped[str] = mapped_column(String(3), primary_key=True)
     open: Mapped[Decimal] = mapped_column(Numeric(24, 4), nullable=False)
     high: Mapped[Decimal] = mapped_column(Numeric(24, 4), nullable=False)
