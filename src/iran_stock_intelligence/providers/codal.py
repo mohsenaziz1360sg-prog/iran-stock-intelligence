@@ -184,6 +184,31 @@ class CodalProvider:
             raw_fields=dict(row),
         )
 
+    async def download_excel(self, excel_url: str, *, max_bytes: int = 25_000_000) -> bytes:
+        """Download a Codal workbook from an HTTPS Codal host with a size limit."""
+        from urllib.parse import urlparse
+
+        parsed = urlparse(excel_url)
+        allowed_hosts = {"codal.ir", "www.codal.ir", "search.codal.ir"}
+        if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+            raise ValueError("Excel URL must use HTTPS on an approved Codal host")
+        if max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
+        try:
+            response = await self._client.get(excel_url, follow_redirects=True)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"Codal Excel download failed: {exc}") from exc
+        final_host = urlparse(str(response.url)).hostname
+        if final_host not in allowed_hosts:
+            raise ProviderError("Codal Excel download redirected to an unapproved host")
+        payload = response.content
+        if len(payload) > max_bytes:
+            raise ProviderError("Codal Excel file exceeds the configured size limit")
+        if not payload.startswith(b"PK"):
+            raise ProviderError("Codal Excel response is not an XLSX workbook")
+        return payload
+
     async def search_filings(
         self,
         symbol: str,
