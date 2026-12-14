@@ -80,3 +80,28 @@ async def test_codal_search_rejects_negative_page_size() -> None:
     with pytest.raises(ValueError, match="page_size"):
         await provider.search_filings("فولاد", page_size=-1)
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_codal_excel_download_accepts_relative_codal_url() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "www.codal.ir"
+        assert request.url.path == "/Reports/sample.xlsx"
+        return httpx.Response(200, content=b"PK\\x03\\x04sample")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = CodalProvider(client, min_interval_seconds=0)
+    payload = await provider.download_excel("/Reports/sample.xlsx")
+    assert payload.startswith(b"PK")
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_codal_excel_download_rejects_untrusted_host() -> None:
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=b"PKdata"))
+    )
+    provider = CodalProvider(client, min_interval_seconds=0)
+    with pytest.raises(ValueError, match="approved Codal host"):
+        await provider.download_excel("https://example.com/report.xlsx")
+    await client.aclose()
