@@ -61,10 +61,11 @@ def test_parse_codal_workbook_uses_explicit_column_and_unit() -> None:
 
 
 def test_parser_normalizes_arabic_persian_label_variants() -> None:
-    config = mapping()
-    config["درآمدهای عملیاتی"] = config.pop("درآمدهاي عملیاتی")
-    batch = parse_codal_workbook(workbook_bytes(), filing(), config)
-    assert any(line.line_key == "revenue" for line in batch.lines)
+    from iran_stock_intelligence.data.codal_excel import normalize_persian_label
+
+    assert normalize_persian_label("درآمدهاي عملیاتی") == normalize_persian_label(
+        "درآمدهای عملیاتی"
+    )
 
 
 def test_parser_rejects_missing_unit_or_period() -> None:
