@@ -2,21 +2,24 @@
 
 A research-oriented platform for Iranian capital-market data, analysis, valuation, and portfolio research.
 
-## Project goals
+## Current implementation
 
-- Collect market and company data with traceable sources.
-- Normalize Iranian and Latin digits and make rial/toman units explicit.
-- Preserve raw inputs separately from normalized datasets.
-- Analyze fundamentals, technical indicators, valuation scenarios, and portfolio risk.
-- Produce reproducible research outputs with data-quality checks.
+- Validated market-data contracts, normalization, quality checks, and SQLAlchemy persistence.
+- TSETMC instrument search and daily OHLCV provider with response validation.
+- Codal filing search provider with throttling, retries, JSON/XML parsing, and preserved source fields.
+- Versioned Codal filing and financial-statement data contracts and persistence.
+- Fundamental ratios, explicit Codal line-key mapping, quarterly TTM aggregation, and year-over-year comparisons.
+- Scenario-based valuation models and automated tests.
+
+Live Codal report/workbook extraction, production data validation, dashboard, portfolio optimization, and scheduled ingestion are not yet complete. Search results are not financial-statement facts; the application must not invent missing values or infer monetary units.
 
 ## Architecture
 
 The Python package lives under `src/iran_stock_intelligence`:
 
-- `data`: canonical data contracts, normalization, and quality checks.
-- `providers`: interfaces for market-data sources.
-- `analysis`: fundamental and technical analysis.
+- `data`: canonical data contracts, normalization, and persistence.
+- `providers`: TSETMC and Codal source adapters.
+- `analysis`: fundamental ratios, Codal mapping, and period comparisons.
 - `valuation`: valuation models and scenario analysis.
 - `portfolio`: portfolio and risk analytics.
 - `reporting`: research outputs.
@@ -27,7 +30,7 @@ Python 3.11 or newer is supported. A stable Python release with compatible binar
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 pytest
@@ -35,16 +38,12 @@ pytest
 
 ## Data principles
 
-- Store canonical dates as Gregorian ISO dates; retain the original source date separately when needed.
-- Never mix IRR (rial) and IRT (toman) values without an explicit conversion.
+- Store canonical dates as Gregorian ISO dates; retain original source date strings when needed.
+- Never mix IRR (rial) and IRT (toman) values without explicit conversion.
 - Keep source name, retrieval timestamp, and source reference with imported data.
-- Do not overwrite raw source data with normalized values.
-- Validate duplicate sessions, OHLC consistency, and non-negative volume.
-- Backtests must avoid look-ahead bias and use only information available at each historical point.
-
-## Current status
-
-Core package scaffolding and the first market-data contracts are in place. Live provider integrations, persistence, analytics, and dashboard features are planned next.
+- Keep raw source payloads separate from normalized datasets.
+- Validate duplicate sessions, OHLC consistency, units, and non-negative volume.
+- Backtests must avoid look-ahead bias and use only information publicly available at each historical point.
 
 ## Disclaimer
 
