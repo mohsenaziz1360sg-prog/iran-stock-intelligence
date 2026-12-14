@@ -40,3 +40,21 @@ def test_invalid_valuation_assumptions():
         discounted_cash_flow_value([], 0.2)
     with pytest.raises(ValueError):
         ValuationScenario("bad", 10, 5, 0.1, 0.1)
+
+
+def test_enterprise_to_equity_bridge_and_per_share_value():
+    equity = enterprise_to_equity_value(1_000, 250, 100)
+    assert equity == 850
+    assert equity_value_per_share(equity, 100) == 8.5
+
+
+def test_pe_sensitivity_matrix_keeps_scenario_assumptions_visible():
+    matrix = pe_sensitivity({"bear": 10, "base": 15, "bull": 20}, [5, 6, 7])
+    assert matrix["bear"][5] == 50
+    assert matrix["base"][6] == 90
+    assert matrix["bull"][7] == 140
+
+
+def test_equity_value_bridge_rejects_negative_cash():
+    with pytest.raises(ValueError, match="cannot be negative"):
+        enterprise_to_equity_value(100, 10, -1)
