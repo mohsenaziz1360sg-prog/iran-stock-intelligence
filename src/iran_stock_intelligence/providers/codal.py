@@ -7,10 +7,8 @@ financial-statement values.
 """
 import asyncio
 import json
-import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 
