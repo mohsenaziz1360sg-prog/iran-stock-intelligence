@@ -38,15 +38,20 @@ def trailing_twelve_months(
     summation. The four input periods must be consecutive and use one flow basis.
     """
     ordered = sorted(periods, key=lambda item: item.period_end)
-    if len(ordered) != 4 or any(item.period_months != 3 for item in ordered):
+    if len(ordered) != 4:
         raise ValueError("TTM requires exactly four quarterly snapshots")
+    flow_bases = {item.flow_basis for item in ordered}
+    if len(flow_bases) != 1:
+        raise ValueError("quarterly and cumulative_ytd flow bases cannot be mixed")
+    basis = ordered[0].flow_basis
+    month_lengths = [item.period_months for item in ordered]
+    if basis == "quarterly" and month_lengths != [3, 3, 3, 3]:
+        raise ValueError("discrete quarterly inputs must each cover three months")
+    if basis == "cumulative_ytd" and month_lengths != [3, 6, 9, 12]:
+        raise ValueError("cumulative_ytd inputs must cover 3, 6, 9, and 12 months")
     for left, right in zip(ordered, ordered[1:]):
         if (right.period_end - left.period_end).days not in range(70, 111):
             raise ValueError("quarterly periods are not consecutive")
-    bases = {item.flow_basis for item in ordered}
-    if len(bases) != 1:
-        raise ValueError("quarterly and cumulative_ytd flow bases cannot be mixed")
-
     flow_fields = ("revenue", "gross_profit", "operating_profit", "net_income")
     result: dict[str, Optional[float]] = {}
     for field in flow_fields:
