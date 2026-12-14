@@ -3,7 +3,14 @@
 from iran_stock_intelligence.analysis.codal_fundamentals import (
     codal_batch_to_fundamental_snapshot,
 )
-from iran_stock_intelligence.analysis.financial_taxonomy import (\n    FinancialConcept,\n    TaxonomyMatch,\n    financial_concepts,\n    normalize_financial_label,\n    resolve_financial_line,\n)\nfrom iran_stock_intelligence.analysis.fundamentals import (
+from iran_stock_intelligence.analysis.financial_taxonomy import (
+    FinancialConcept,
+    TaxonomyMatch,
+    financial_concepts,
+    normalize_financial_label,
+    resolve_financial_line,
+)
+from iran_stock_intelligence.analysis.fundamentals import (
     FundamentalSnapshot,
     calculate_fundamental_metrics,
     calculate_growth,
@@ -17,8 +24,13 @@ from iran_stock_intelligence.analysis.period_analysis import (
 
 __all__ = [
     "DatedFundamental",
-    "FundamentalSnapshot",\n    "FinancialConcept",\n    "TaxonomyMatch",
-    "calculate_fundamental_metrics",\n    "financial_concepts",\n    "normalize_financial_label",\n    "resolve_financial_line",
+    "FundamentalSnapshot",
+    "FinancialConcept",
+    "TaxonomyMatch",
+    "calculate_fundamental_metrics",
+    "financial_concepts",
+    "normalize_financial_label",
+    "resolve_financial_line",
     "calculate_growth",
     "codal_batch_to_fundamental_snapshot",
     "compare_periods",
