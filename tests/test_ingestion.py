@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from urllib.parse import unquote
 
 from iran_stock_intelligence.data.database import (
     DailyPriceRecord,
@@ -17,12 +18,13 @@ from iran_stock_intelligence.providers.tsetmc import TsetmcProvider
 @pytest.mark.asyncio
 async def test_ingestion_fetches_validates_and_persists_batch() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/Instrument/GetInstrumentSearch/%D9%81%D9%88%D9%84%D8%A7%D8%AF"):
+        path = unquote(request.url.path)
+        if path.endswith("/Instrument/GetInstrumentSearch/فولاد"):
             return httpx.Response(200, json={"instrumentSearch": [{
                 "insCode": "987654", "lVal18AFC": "فولاد",
                 "lVal30": "فولاد مبارکه اصفهان", "cIsin": "IRO1FOLD0001"
             }]})
-        if request.url.path.endswith("/ClosingPrice/GetClosingPriceDailyList/987654/0"):
+        if path.endswith("/ClosingPrice/GetClosingPriceDailyList/987654/0"):
             return httpx.Response(200, json={"closingPriceDaily": [
                 {"dEven": 20261201, "pFirst": 1000, "pMax": 1100, "pMin": 950,
                  "pClosing": 1050, "qTotTran5J": 25000, "qTotCap": 26000000},
