@@ -96,3 +96,48 @@ def margin_of_safety(fair_value: float, market_price: float) -> Optional[float]:
     if market_price == 0:
         return None
     return fair_value / market_price - 1
+
+
+def enterprise_to_equity_value(
+    enterprise_value: float,
+    total_debt: float,
+    cash_and_equivalents: float,
+) -> float:
+    """Bridge enterprise value to equity value: EV - debt + cash.
+
+    All inputs must share one currency unit and refer to the same valuation date.
+    """
+    values = (enterprise_value, total_debt, cash_and_equivalents)
+    if any(not isfinite(value) for value in values):
+        raise ValueError("enterprise value, debt, and cash must be finite")
+    if total_debt < 0 or cash_and_equivalents < 0:
+        raise ValueError("debt and cash cannot be negative")
+    return enterprise_value - total_debt + cash_and_equivalents
+
+
+def equity_value_per_share(
+    equity_value: float,
+    shares_outstanding: float,
+) -> float:
+    """Convert equity value into per-share value using matching share units."""
+    if not isfinite(equity_value):
+        raise ValueError("equity_value must be finite")
+    _positive("shares_outstanding", shares_outstanding)
+    return equity_value / shares_outstanding
+
+
+def pe_sensitivity(
+    eps_scenarios: dict[str, float],
+    target_multiples: list[float],
+) -> dict[str, dict[float, float]]:
+    """Create an EPS x P/E target-price matrix without hiding assumptions."""
+    if not eps_scenarios:
+        raise ValueError("eps_scenarios cannot be empty")
+    if not target_multiples:
+        raise ValueError("target_multiples cannot be empty")
+    if any(not name.strip() for name in eps_scenarios):
+        raise ValueError("scenario names cannot be empty")
+    return {
+        name: {multiple: value_by_pe(eps, multiple) for multiple in target_multiples}
+        for name, eps in eps_scenarios.items()
+    }
