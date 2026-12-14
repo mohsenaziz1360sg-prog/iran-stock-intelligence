@@ -84,7 +84,7 @@ def test_ttm_converts_cumulative_ytd_statement_values() -> None:
         DatedFundamental(
             period_end=end,
             published_at=pub,
-            period_months=3,
+            period_months=(dates.index(end) + 1) * 3,
             flow_basis="cumulative_ytd",
             snapshot=FundamentalSnapshot(revenue=value, net_income=value / 10, eps=value / 100),
         )
