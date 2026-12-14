@@ -69,3 +69,42 @@ def test_yoy_requires_same_period_length_and_one_year_gap() -> None:
     )
     current = dated(3, 100)
     assert year_over_year_growth(current, prior)["revenue_yoy"] == pytest.approx(0.25)
+
+
+def test_ttm_converts_cumulative_ytd_statement_values() -> None:
+    from datetime import date
+
+    from iran_stock_intelligence.analysis.fundamentals import FundamentalSnapshot
+    from iran_stock_intelligence.analysis.period_analysis import DatedFundamental
+
+    dates = [date(2026, 3, 31), date(2026, 6, 30), date(2026, 9, 30), date(2026, 12, 31)]
+    published = [date(2026, 4, 15), date(2026, 7, 15), date(2026, 10, 15), date(2027, 1, 15)]
+    cumulative = [100, 230, 390, 600]
+    periods = [
+        DatedFundamental(
+            period_end=end,
+            published_at=pub,
+            period_months=3,
+            flow_basis="cumulative_ytd",
+            snapshot=FundamentalSnapshot(revenue=value, net_income=value / 10, eps=value / 100),
+        )
+        for end, pub, value in zip(dates, published, cumulative)
+    ]
+    result = trailing_twelve_months(periods)
+    assert result["revenue"] == 600
+    assert result["net_income"] == 60
+    assert result["eps"] == 6
+
+
+def test_ttm_rejects_mixed_flow_bases() -> None:
+    periods = [dated(3, 100), dated(6, 120), dated(9, 130), dated(12, 150)]
+    last = periods[-1]
+    periods[-1] = DatedFundamental(
+        period_end=last.period_end,
+        published_at=last.published_at,
+        period_months=3,
+        flow_basis="cumulative_ytd",
+        snapshot=last.snapshot,
+    )
+    with pytest.raises(ValueError, match="cannot be mixed"):
+        trailing_twelve_months(periods)
