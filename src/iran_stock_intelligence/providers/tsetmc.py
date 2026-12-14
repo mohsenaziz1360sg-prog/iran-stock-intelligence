@@ -68,7 +68,11 @@ class TsetmcProvider(MarketDataProvider):
                 return payload
             except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
                 last_error = exc
-                status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+                status = (
+                    exc.response.status_code
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else None
+                )
                 if status is not None and status < 500 and status != 429:
                     break
                 if attempt < 2:
@@ -139,14 +143,24 @@ class TsetmcProvider(MarketDataProvider):
                 if not start_date <= session_date <= end_date:
                     continue
 
+                # These are the canonical TSETMC CDN field names. Keep legacy
+                # aliases last: some third-party wrappers use different labels.
                 observations.append(
                     DailyPrice(
                         symbol=symbol,
                         session_date=session_date,
-                        open=Decimal(str(self._first_present(row, "pFirst", "priceFirst", "pf"))),
-                        high=Decimal(str(self._first_present(row, "pMax", "priceMax"))),
-                        low=Decimal(str(self._first_present(row, "pMin", "priceMin"))),
-                        close=Decimal(str(self._first_present(row, "pClosing", "pc"))),
+                        open=Decimal(str(self._first_present(
+                            row, "priceFirst", "pFirst", "pf"
+                        ))),
+                        high=Decimal(str(self._first_present(
+                            row, "priceMax", "pMax"
+                        ))),
+                        low=Decimal(str(self._first_present(
+                            row, "priceMin", "pMin"
+                        ))),
+                        close=Decimal(str(self._first_present(
+                            row, "pClosing", "pc"
+                        ))),
                         volume=int(self._first_present(row, "qTotTran5J", "tvol")),
                         value=(
                             Decimal(str(row["qTotCap"]))
@@ -158,7 +172,8 @@ class TsetmcProvider(MarketDataProvider):
                 )
             except (TypeError, ValueError, ArithmeticError) as exc:
                 raise ProviderError(
-                    f"Invalid daily price row for {symbol!r}: {row!r}"
+                    f"Invalid daily price row for {symbol!r} "
+                    f"on {row.get('dEven', 'unknown date')}: {exc}; row={row!r}"
                 ) from exc
 
         return sorted(observations, key=lambda item: item.session_date)
