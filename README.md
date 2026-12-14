@@ -13,7 +13,7 @@ A research-oriented platform for Iranian capital-market data, analysis, valuatio
 - Portfolio return, annualized volatility, Sharpe ratio, cumulative return, and maximum drawdown calculations.
 - Persian fundamental report renderer.
 
-Live Codal report/workbook extraction, production data validation, dashboard, portfolio optimization, and scheduled ingestion are not yet complete. Search results are not financial-statement facts; the application must not invent missing values or infer monetary units.
+Codal XLSX files can now be downloaded from approved Codal hosts and parsed through an explicit row/column mapping. A complete issuer-wide account taxonomy, automatic period-column detection, production validation against live filings, dashboard, portfolio optimization, and scheduled ingestion remain in progress. Search results are not financial-statement facts; the application must not invent missing values or infer monetary units.
 
 ## Architecture
 
