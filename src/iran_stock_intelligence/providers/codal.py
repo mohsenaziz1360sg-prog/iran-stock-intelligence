@@ -199,6 +199,8 @@ class CodalProvider:
             raise ValueError("symbol must not be empty")
         if page < 1:
             raise ValueError("page must be >= 1")
+        if page_size is not None and page_size < 0:
+            raise ValueError("page_size cannot be negative")
         params = {
             "Symbol": normalized,
             "PageNumber": str(page),
