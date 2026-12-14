@@ -9,7 +9,9 @@ A research-oriented platform for Iranian capital-market data, analysis, valuatio
 - Codal filing search provider with throttling, retries, JSON/XML parsing, and preserved source fields.
 - Versioned Codal filing and financial-statement data contracts and persistence.
 - Fundamental ratios, explicit Codal line-key mapping, quarterly TTM aggregation, and year-over-year comparisons.
-- Scenario-based valuation models and automated tests.
+- Scenario-based valuation, EV-to-equity bridge, and P/E sensitivity matrix.
+- Portfolio return, annualized volatility, Sharpe ratio, cumulative return, and maximum drawdown calculations.
+- Persian fundamental report renderer.
 
 Live Codal report/workbook extraction, production data validation, dashboard, portfolio optimization, and scheduled ingestion are not yet complete. Search results are not financial-statement facts; the application must not invent missing values or infer monetary units.
 
